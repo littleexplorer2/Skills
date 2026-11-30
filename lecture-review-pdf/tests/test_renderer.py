@@ -18,7 +18,7 @@ SPEC.loader.exec_module(renderer)
 
 
 def document(mode='summary'):
-    return {
+    data = {
         'mode': mode,
         'meta': {'course_code': 'TEST101'},
         'settings': {'layout': 'combined', 'language': 'en'} if mode == 'summary' else {
@@ -32,6 +32,21 @@ def document(mode='summary'):
                                  'cheat_text': 'Compact explanation', 'source_pages': 'P2'}],
         }],
     }
+    if mode == 'summary':
+        lecture = data['lectures'][0]
+        lecture['sections'] = [{
+            'id': 'topic', 'heading': 'Topic', 'source_pages': 'P1-2',
+            'brief': 'A short description of the topic.',
+            'main_idea': ['Explain the problem.', 'Explain how the idea solves it.'],
+            'synthesis': 'The lecture introduces the problem. The method is then applied to solve it.',
+            'logic_steps': lecture.pop('logic_steps'),
+            'concept_entries': lecture.pop('concept_entries'),
+        }]
+        lecture['self_checks'] = [{
+            'category': 'framework', 'question': 'Question?', 'answer': 'Answer.',
+            'explanation': 'Reasoning.',
+        }]
+    return data
 
 
 class SchemaTests(unittest.TestCase):
@@ -45,16 +60,20 @@ class SchemaTests(unittest.TestCase):
             renderer.validate([])
         for field, value in [('keywords', 'not-a-list'), ('formula', 3), ('cheat_text', 4)]:
             data = document()
-            data['lectures'][0]['concept_entries'][0][field] = value
+            data['lectures'][0]['sections'][0]['concept_entries'][0][field] = value
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, rf'concept_entries\[0\].{field}'):
                 renderer.validate(data)
 
     def test_invalid_nested_objects_and_lists(self):
-        for key, value in [('logic_steps', {}), ('concept_entries', ['wrong']), ('self_checks', [None])]:
+        for key, value in [('logic_steps', {}), ('concept_entries', ['wrong'])]:
             data = document()
-            data['lectures'][0][key] = value
+            data['lectures'][0]['sections'][0][key] = value
             with self.subTest(key=key), self.assertRaises(ValueError):
                 renderer.validate(data)
+        data = document()
+        data['lectures'][0]['self_checks'] = [None]
+        with self.assertRaisesRegex(ValueError, r'self_checks\[0\]: expected object'):
+            renderer.validate(data)
 
     def test_ids_are_nonempty_and_unique(self):
         for duplicate in ('L1', ' L1 '):
@@ -72,7 +91,7 @@ class SchemaTests(unittest.TestCase):
     def test_each_source_bearing_entry_needs_source_pages(self):
         for key in ('logic_steps', 'concept_entries'):
             data = document()
-            del data['lectures'][0][key][0]['source_pages']
+            del data['lectures'][0]['sections'][0][key][0]['source_pages']
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'source_pages'):
                 renderer.validate(data)
 
@@ -110,14 +129,42 @@ class SchemaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'incompatible'):
             renderer.validate(data)
 
-    def test_separate_refuses_global_review_fields(self):
-        for key, value in [('cross_lecture_links', ['L1 to L2']),
-                           ('self_checks', [{'question': 'Question?', 'answer': 'Answer'}])]:
-            data = document()
-            data['settings']['layout'] = 'separate'
-            data[key] = value
-            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'summary/separate'):
+    def test_separate_refuses_global_self_checks(self):
+        data = document()
+        data['settings']['layout'] = 'separate'
+        data['self_checks'] = copy.deepcopy(data['lectures'][0]['self_checks'])
+        with self.assertRaisesRegex(ValueError, 'summary/separate'):
+            renderer.validate(data)
+
+    def test_summary_requires_the_current_structure(self):
+        data = document()
+        lecture = data['lectures'][0]
+        section = lecture['sections'][0]
+        for idea in ('Old one-line summary.', ['Only one paragraph.']):
+            section['main_idea'] = idea
+            with self.subTest(idea=idea), self.assertRaisesRegex(ValueError, 'main_idea'):
                 renderer.validate(data)
+        section['main_idea'] = ['First paragraph.', 'Second paragraph.']
+        lecture['overview'] = 'Old standalone overview.'
+        with self.assertRaisesRegex(ValueError, 'unknown field.*overview'):
+            renderer.validate(data)
+
+    def test_synthesis_requires_one_prose_paragraph_per_main_section(self):
+        for prose in ('', 'First paragraph.\n\nSecond paragraph.', [{'text': 'An annotated sentence.', 'refs': ['topic']}]):
+            data = document()
+            data['lectures'][0]['sections'][0]['synthesis'] = prose
+            with self.subTest(prose=prose), self.assertRaisesRegex(ValueError, r'sections\[0\]\.synthesis'):
+                renderer.validate(data)
+
+    def test_nested_ids_are_unique_within_a_lecture(self):
+        data = document()
+        section = data['lectures'][0]['sections'][0]
+        child = {key: copy.deepcopy(value) for key, value in section.items() if key != 'synthesis'}
+        section['subsections'] = [child]
+        with self.assertRaisesRegex(ValueError, r'subsections\[0\]\.id: duplicate section ID'):
+            renderer.validate(data)
+        child['id'] = 'subtopic'
+        renderer.validate(data)
 
     def test_unsupported_summary_settings_fail(self):
         data = document()

@@ -61,7 +61,7 @@ Windows 可直接用 `scripts\build_pdf_windows.cmd` / `scripts\check_pdf_window
 
 ## 内容与检查
 
-JSON 契约见 `references/content_schema.md`，输出和数学规则见 `references/output_and_math.md`。`summary` 支持合并/分开输出；`cheat` 支持单/双面、方向、栏数和已经确认的字号范围。固定语言标签不翻译作者正文。
+JSON 契约见 `references/content_schema.md`，输出和数学规则见 `references/output_and_math.md`。`summary` 支持合并或逐份输出。从分层思维导图开始，接着逐标题写一句简述，再按大板块连贯成文。精讲从宏观视角串联子主题，分别排版板块、栏目和条目标题，内容精讲、习题与答案各自另起页。生成器要求使用新版 summary JSON 结构。`cheat` 支持单/双面、方向、栏数和已经确认的字号范围。作者按所选语言编写正文，模板提供相应的固定标签。
 
 普通正文约 10.15 pt；数学上下标按 LaTeX 正常比例缩小，自动检查采用 5 pt 的最低脚注/数学字号门槛，这不允许缩小正文以解决溢出。Cheat 的数学脚本使用与所选正文相同的字号，保留用户确认的字号下限。
 

@@ -74,7 +74,17 @@ def ensure_python_packages():
 def smoke_test(engine,folder):
  from build_pdf import compile_tex,summary_tex,validate
  from check_pdf import inspect_pdf
- d={'mode':'summary','meta':{'course_code':'SETUP101','title':'安装验证 / Setup check'},'settings':{'layout':'combined','language':'zh-en'},'lectures':[{'id':'T01','title':'Smoke','source_name':'synthetic setup fixture','logic_steps':[{'heading':'中文与 English','detail':'仅验证字体、数学和编译环境，不是课程内容。','source_pages':'synthetic'}],'concept_entries':[{'heading':'原生公式验证','source_pages':'synthetic','details':r'行内公式 $f_s=1/T_s$。','formula':r'$$X(\omega)=\int_{-\infty}^{\infty}x(t)e^{-j\omega t}\,dt$$'+'\n'+r'$$x[n]=\frac{1}{N}\sum_{k=0}^{N-1}X[k]e^{j2\pi kn/N}$$'}]}]}
+ d=json.loads((SKILL/'samples'/'demo_summary.json').read_text(encoding='utf-8'))
+ d['meta'].update(course_code='SETUP101', title='安装验证 / Setup check')
+ d['lectures'][0]['sections'][0]['concept_entries'].append({
+  'heading': '原生公式验证',
+  'source_pages': 'synthetic setup fixture',
+  'details': r'行内公式 $f_s=1/T_s$。',
+  'formula': (
+   r'$$X(\omega)=\int_{-\infty}^{\infty}x(t)e^{-j\omega t}\,dt$$'+'\n'
+   r'$$x[n]=\frac{1}{N}\sum_{k=0}^{N-1}X[k]e^{j2\pi kn/N}$$'
+  ),
+ })
  validate(d);pdf=compile_tex(summary_tex(d,d['lectures']),folder,engine)
  report=inspect_pdf(pdf,mode='summary',orientation='portrait',min_font=5)
  if report['errors']:raise RuntimeError('Setup PDF failed: '+'; '.join(report['errors']))

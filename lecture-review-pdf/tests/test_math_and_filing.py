@@ -47,7 +47,7 @@ class UnifiedTests(unittest.TestCase):
  def test_numeric_aliases_cannot_collide(self):
   for layout in ('combined','separate'):
    with self.subTest(layout=layout):
-    d=self.data();d['settings']['layout']=layout;d.pop('self_checks',None);d.pop('cross_lecture_links',None)
+    d=self.data();d['settings']['layout']=layout
     first=d['lectures'][0];d['lectures']=[{**first,'id':identity} for identity in ('T1','L01')]
     with self.assertRaisesRegex(ValueError,'colliding'):r.validate(d)
     with self.assertRaisesRegex(ValueError,'colliding'):r.output_paths(d,Path('outputs'))
@@ -63,6 +63,6 @@ class UnifiedTests(unittest.TestCase):
   self.assertEqual(r.esc(r'\input{secret}'),r'\textbackslash{}input\{secret\}')
   with self.assertRaises(ValueError):r.rich(r'$\input{secret}$')
  def test_plaintext_formula_not_allowed(self):
-  d=self.data();d['lectures'][0]['concept_entries'][0]['formula']='X_k=e^(jw)'
+  d=self.data();d['lectures'][0]['sections'][0]['concept_entries'][0]['formula']='X_k=e^(jw)'
   with self.assertRaises(ValueError):r.validate(d)
 if __name__=='__main__':unittest.main()

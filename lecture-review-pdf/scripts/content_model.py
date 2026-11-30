@@ -15,36 +15,54 @@ DEFAULT_CHEAT_MARGIN_MM = 3.0
 SUMMARY_MIN_FONT_PT = 5.0
 
 LANGUAGES = ('en', 'zh', 'zh-en')
+CHECK_CATEGORIES = ('concept', 'calculation', 'framework')
 
 LABELS = {
     'en': {
         'course': 'Course study guide', 'title': 'Lecture Review',
         'subtitle': 'Lecture logic + Exam concepts',
         'source_note': 'Based on supplied course materials. References identify original source pages.',
-        'coverage': 'Coverage', 'logic': 'PART I · Teaching Logic',
-        'ideas': 'PART II · Key Ideas and Exam Review', 'question': 'Core question',
+        'coverage': 'Coverage', 'overall': 'PART I · Course Overview',
+        'mind_map': 'Lecture Mind Map', 'outline': 'Annotated Outline', 'synthesis': 'Course Synthesis',
+        'ideas': 'PART II · Detailed Review',
+        'concepts': 'Concepts and Definitions', 'main_idea': 'Main Ideas', 'logic': 'Teaching Logic',
         'priority': 'Priority', 'keywords': 'Keywords', 'example': 'Example',
-        'caution': 'Pitfall', 'connections': 'Connections', 'self_checks': 'Self Check',
+        'caution': 'Pitfall', 'self_checks': 'PART III · Self Check',
+        'concept': 'Conceptual Understanding', 'calculation': 'Calculations',
+        'framework': 'Course Framework and Understanding',
+        'answers': 'Answers and Explanations', 'answer': 'Answer',
+        'explanation': 'Reasoning', 'trap': 'Trap',
         'cheat_title': 'Cheat Sheet', 'front': 'FRONT', 'back': 'BACK', 'sources': 'Sources',
     },
     'zh': {
         'course': '课程复习资料', 'title': '课程复习', 'subtitle': '讲解逻辑与考试概念',
         'source_note': '根据提供的课程资料整理；出处页码对应原始资料。',
-        'coverage': '覆盖范围', 'logic': '第一部分 · 课程内容与讲解逻辑',
-        'ideas': '第二部分 · 重要概念与考试复习', 'question': '核心问题',
+        'coverage': '覆盖范围', 'overall': '第一部分 · 总体内容总结',
+        'mind_map': '课件思维导图', 'outline': '课程大纲与简述', 'synthesis': '课件短文总结',
+        'ideas': '第二部分 · 内容精讲',
+        'concepts': '概念与含义', 'main_idea': '主要内容与思想', 'logic': '讲解逻辑',
         'priority': '优先级', 'keywords': '关键词', 'example': '例子', 'caution': '易错点',
-        'connections': '跨讲联系', 'self_checks': '临考自测',
+        'self_checks': '第三部分 · 习题自测',
+        'concept': '概念辨析', 'calculation': '公式计算', 'framework': '课程框架与理解',
+        'answers': '答案与解析', 'answer': '答案', 'explanation': '解题思路', 'trap': '设陷点',
         'cheat_title': '考试速查表', 'front': '正面', 'back': '背面', 'sources': '来源',
     },
     'zh-en': {
         'course': '课程复习资料 / Course study guide', 'title': '课程复习 / Lecture Review',
         'subtitle': '讲解逻辑与考试概念 / Lecture logic + Exam concepts',
         'source_note': '根据提供的课程资料整理；出处页码对应原始资料。 / References identify original source pages.',
-        'coverage': '覆盖范围 / Coverage', 'logic': 'PART I · 课程内容与讲解逻辑 / Teaching Logic',
-        'ideas': 'PART II · 重要概念与考试复习 / Key Ideas', 'question': '核心问题 / Core question',
+        'coverage': '覆盖范围 / Coverage', 'overall': '第一部分 · 总体内容总结 / Overview',
+        'mind_map': '课件思维导图 / Mind Map', 'outline': '课程大纲与简述 / Annotated Outline', 'synthesis': '课件短文总结 / Course Synthesis',
+        'ideas': '第二部分 · 内容精讲 / Detailed Review',
+        'concepts': '概念与含义 / Concepts and Definitions', 'main_idea': '主要内容与思想 / Main Ideas',
+        'logic': '讲解逻辑 / Teaching Logic',
         'priority': '优先级 / Priority', 'keywords': '关键词 / Keywords',
         'example': '例子 / Example', 'caution': '易错点 / Pitfall',
-        'connections': '跨讲联系 / Connections', 'self_checks': '临考自测 / Self Check',
+        'self_checks': '第三部分 · 习题自测 / Self Check',
+        'concept': '概念辨析 / Conceptual Understanding', 'calculation': '公式计算 / Calculations',
+        'framework': '课程框架与理解 / Course Framework',
+        'answers': '答案与解析 / Answers and Explanations', 'answer': '答案 / Answer',
+        'explanation': '解题思路 / Reasoning', 'trap': '设陷点 / Trap',
         'cheat_title': '考试速查表 / Cheat Sheet', 'front': '正面 / FRONT', 'back': '背面 / BACK', 'sources': '来源 / Sources',
     },
 }
@@ -71,13 +89,95 @@ def string_fields(obj, fields, path, *, required=False):
     for key in fields:
         require(obj, key, str, path, optional=not required, nonempty=required)
 
-def validate_checks(checks, path):
+def validate_checks(checks, path, *, summary):
     if not isinstance(checks, list):
         raise ValueError(f'{path}: expected list')
+    required = ('question', 'answer')
+    optional = ()
+    if summary:
+        required += ('category', 'explanation')
+        optional = ('pitfall',)
     for i, check in enumerate(checks):
         p = f'{path}[{i}]'
-        object_fields(check, p, ('question', 'answer'))
-        string_fields(check, ('question', 'answer'), p, required=True)
+        object_fields(check, p, required + optional)
+        string_fields(check, required, p, required=True)
+        if summary:
+            if check['category'] not in CHECK_CATEGORIES:
+                raise ValueError(f'{p}.category: must be one of {", ".join(CHECK_CATEGORIES)}')
+            require(check, 'pitfall', str, p, optional=True, nonempty=True)
+
+
+def validate_teaching(content, path, doc):
+    summary = doc['mode'] == 'summary'
+    for key in ('logic_steps', 'concept_entries'):
+        require(content, key, list, path, optional=not summary)
+    steps = content.get('logic_steps', [])
+    entries = content.get('concept_entries', [])
+    if summary and not steps:
+        raise ValueError(f'{path}.logic_steps: each section requires at least one teaching step')
+    if not summary and not entries:
+        raise ValueError(f'{path}.concept_entries: each cheat lecture requires at least one concept entry')
+    for j, step in enumerate(steps):
+        q = f'{path}.logic_steps[{j}]'
+        object_fields(step, q, ('heading', 'detail', 'source_pages'))
+        string_fields(step, ('heading', 'detail', 'source_pages'), q, required=True)
+    for j, entry in enumerate(entries):
+        q = f'{path}.concept_entries[{j}]'
+        object_fields(entry, q, ('heading', 'details', 'keywords', 'formula', 'example', 'caution', 'priority', 'source_pages', 'cheat_text', 'page'))
+        string_fields(entry, ('heading', 'source_pages'), q, required=True)
+        string_fields(entry, ('details', 'formula', 'example', 'caution', 'priority', 'cheat_text'), q)
+        if summary:
+            require(entry, 'details', str, q, nonempty=True)
+        raw = re.sub(r'\$\$[\s\S]+?\$\$|\$[^$\n]+?\$', '', entry.get('formula', ''))
+        if re.search(r'[_^]|[∫Σ∑]', raw):
+            raise ValueError(f'{q}.formula: use math delimiters for mathematical notation')
+        if 'keywords' in entry:
+            require(entry, 'keywords', list, q)
+            for k, keyword in enumerate(entry['keywords']):
+                if not isinstance(keyword, str) or not keyword.strip():
+                    raise ValueError(f'{q}.keywords[{k}]: expected nonempty string')
+        if entry.get('page') is not None and (type(entry['page']) is not int or entry['page'] not in (1, 2)):
+            raise ValueError(f'{q}.page: must be null, 1 or 2')
+        if not summary:
+            require(entry, 'cheat_text', str, q, nonempty=True)
+            if doc['settings'].get('sides') == 'single' and entry.get('page') == 2:
+                raise ValueError(f'{q}.page: page 2 is incompatible with settings.sides=single')
+
+
+def text_list(value, path, *, minimum=1):
+    if not isinstance(value, list) or len(value) < minimum:
+        raise ValueError(f'{path}: expected a list of at least {minimum} nonempty text entries')
+    for index, entry in enumerate(value):
+        if not isinstance(entry, str) or not entry.strip():
+            raise ValueError(f'{path}[{index}]: expected nonempty string')
+
+
+def validate_sections(sections, path, doc, section_ids, *, top_level=True):
+    if not isinstance(sections, list) or not sections:
+        raise ValueError(f'{path}: expected nonempty list')
+    prose_fields = ('id', 'heading', 'source_pages', 'brief')
+    fields = prose_fields + ('main_idea', 'concept_entries', 'logic_steps', 'subsections')
+    if top_level:
+        fields += ('synthesis',)
+    for i, section in enumerate(sections):
+        p = f'{path}[{i}]'
+        object_fields(section, p, fields)
+        string_fields(section, prose_fields, p, required=True)
+        identity = section['id']
+        if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', identity):
+            raise ValueError(f'{p}.id: use letters, numbers, hyphens or underscores')
+        if identity in section_ids:
+            raise ValueError(f'{p}.id: duplicate section ID {identity!r}')
+        section_ids.add(identity)
+        text_list(section.get('main_idea'), p + '.main_idea', minimum=2)
+        validate_teaching(section, p, doc)
+        if top_level:
+            require(section, 'synthesis', str, p, nonempty=True)
+            if len(section['synthesis'].strip().splitlines()) != 1:
+                raise ValueError(f'{p}.synthesis: write a single paragraph')
+        if 'subsections' in section:
+            validate_sections(section['subsections'], p + '.subsections', doc, section_ids, top_level=False)
+
 
 def finite_number(value, path):
     try:
@@ -107,62 +207,40 @@ def validate(d):
     require(d,'meta',dict)
     if d['mode'] not in ('summary','cheat'):
         raise ValueError('$.mode: must be summary or cheat')
+    summary = d['mode'] == 'summary'
     object_fields(d['meta'], '$.meta', ('title', 'course', 'course_code', 'subtitle', 'source_note'))
     string_fields(d['meta'], ('title', 'course', 'course_code', 'subtitle', 'source_note'), '$.meta')
     code=d['meta'].get('course_code','')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{1,31}', code) or re.fullmatch(r'(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])',code):
         raise ValueError('meta.course_code must contain the confirmed course code (e.g. IERG4190)')
     if 'cross_lecture_links' in d:
+        if summary:
+            raise ValueError('$.cross_lecture_links: include cross-lecture connections in the synthesis prose')
         require(d, 'cross_lecture_links', list)
         for i, link in enumerate(d['cross_lecture_links']):
             if not isinstance(link, str) or not link.strip():
                 raise ValueError(f'$.cross_lecture_links[{i}]: expected nonempty string')
-    if 'self_checks' in d:
-        validate_checks(d['self_checks'], '$.self_checks')
     ids = set()
+    lecture_fields = ('id', 'title', 'source_name', 'self_checks')
+    if summary:
+        lecture_fields += ('sections',)
+    else:
+        lecture_fields += ('core_question', 'overview', 'logic_steps', 'concept_entries')
     for i, lec in enumerate(d['lectures']):
         p = f'$.lectures[{i}]'
-        object_fields(lec, p, ('id', 'title', 'source_name', 'core_question', 'overview', 'logic_steps', 'concept_entries', 'self_checks'))
+        object_fields(lec, p, lecture_fields)
         for k in ('id','title','source_name'):
             require(lec,k,str,p,nonempty=True)
         identity = lec['id'].strip()
         if identity in ids:
             raise ValueError(f'{p}.id: duplicate lecture ID {identity!r}')
         ids.add(identity)
-        string_fields(lec, ('core_question', 'overview'), p)
-        for key in ('logic_steps', 'concept_entries'):
-            require(lec, key, list, p, optional=True)
-        if 'self_checks' in lec:
-            validate_checks(lec['self_checks'], p + '.self_checks')
-        if not lec.get('concept_entries') and not lec.get('logic_steps'):
-            raise ValueError(f'{p}: must include at least one logic step or concept entry')
-        if d['mode'] == 'cheat' and not lec.get('concept_entries'):
-            raise ValueError(f'{p}.concept_entries: each cheat lecture requires at least one concept entry')
-        for j, step in enumerate(lec.get('logic_steps', [])):
-            q = f'{p}.logic_steps[{j}]'
-            object_fields(step, q, ('heading', 'detail', 'source_pages'))
-            string_fields(step, ('heading', 'detail', 'source_pages'), q, required=True)
-        for j, entry in enumerate(lec.get('concept_entries', [])):
-            q = f'{p}.concept_entries[{j}]'
-            object_fields(entry, q, ('heading', 'details', 'keywords', 'formula', 'example', 'caution', 'priority', 'source_pages', 'cheat_text', 'page'))
-            string_fields(entry, ('heading', 'source_pages'), q, required=True)
-            string_fields(entry, ('details', 'formula', 'example', 'caution', 'priority', 'cheat_text'), q)
-            if d['mode'] == 'summary' and not any(entry.get(k, '').strip() for k in ('details', 'formula', 'example', 'caution')):
-                raise ValueError(f'{q}: summary entry needs details, formula, example or caution')
-            raw=re.sub(r'\$\$[\s\S]+?\$\$|\$[^$\n]+?\$', '', entry.get('formula',''))
-            if re.search(r'[_^]|[∫Σ∑]', raw):
-                raise ValueError(f'{q}.formula: use math delimiters for mathematical notation')
-            if 'keywords' in entry:
-                require(entry, 'keywords', list, q)
-                for k, keyword in enumerate(entry['keywords']):
-                    if not isinstance(keyword, str) or not keyword.strip():
-                        raise ValueError(f'{q}.keywords[{k}]: expected nonempty string')
-            if entry.get('page') is not None and (type(entry['page']) is not int or entry['page'] not in (1, 2)):
-                raise ValueError(f'{q}.page: must be null, 1 or 2')
-            if d['mode'] == 'cheat':
-                require(entry, 'cheat_text', str, q, nonempty=True)
-                if d['settings'].get('sides') == 'single' and entry.get('page') == 2:
-                    raise ValueError(f'{q}.page: page 2 is incompatible with settings.sides=single')
+        if summary:
+            require(lec, 'sections', list, p)
+            validate_sections(lec['sections'], p + '.sections', d, set())
+        else:
+            string_fields(lec, ('core_question', 'overview'), p)
+            validate_teaching(lec, p, d)
     lecture_scopes(d['lectures'])
     s=d['settings']
     object_fields(s, '$.settings', ('layout', 'sides', 'orientation', 'columns', 'font_profile', 'language', 'margin_mm', 'min_font_pt'))
@@ -200,9 +278,20 @@ def validate(d):
             raise ValueError('cheat mode requires explicit settings.font_profile = comfortable|dense|ultra')
     elif s.get('layout') not in ('combined','separate'):
         raise ValueError('summary mode requires explicit settings.layout = combined|separate')
-    if d['mode'] == 'summary' and s['layout'] == 'separate' and (d.get('cross_lecture_links') or d.get('self_checks')):
-        raise ValueError('summary/separate cannot contain nonempty global cross_lecture_links or self_checks; move source-specific checks into lectures[].self_checks or choose combined')
-    if d['mode'] == 'cheat':
+    global_checks = d.get('self_checks', [])
+    validate_checks(global_checks, '$.self_checks', summary=summary)
+    for i, lec in enumerate(d['lectures']):
+        path = f'$.lectures[{i}].self_checks'
+        checks = lec.get('self_checks', [])
+        validate_checks(checks, path, summary=summary)
+        if summary and s['layout'] == 'separate' and not checks:
+            raise ValueError(f'{path}: each separate study guide requires self-check questions')
+    if summary:
+        if s['layout'] == 'separate' and global_checks:
+            raise ValueError('summary/separate requires self-checks in lectures[].self_checks')
+        if not (global_checks or any(lec.get('self_checks') for lec in d['lectures'])):
+            raise ValueError('summary/combined: the study guide requires self-check questions')
+    else:
         items = cheat_items(d)
         if s['sides'] == 'duplex':
             split_two(items)
