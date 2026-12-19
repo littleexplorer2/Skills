@@ -10,7 +10,9 @@ RESOURCES={
  'amsmath.sty':'amsmath','amssymb.sty':'amsfonts','geometry.sty':'geometry',
  'xcolor.sty':'xcolor','needspace.sty':'needspace','enumitem.sty':'enumitem',
  'multicol.sty':'tools','fancyhdr.sty':'fancyhdr','hyperref.sty':'hyperref',
+ 'graphicx.sty':'graphics','tabularx.sty':'tools','colortbl.sty':'colortbl',
  'FandolSong-Regular.otf':'fandol','FandolHei-Regular.otf':'fandol',
+ 'FandolHei-Bold.otf':'fandol',
 }
 
 def run(args,**kwargs):
@@ -74,7 +76,7 @@ def ensure_python_packages():
 def smoke_test(engine,folder):
  from build_pdf import compile_tex,summary_tex,validate
  from check_pdf import inspect_pdf
- d=json.loads((SKILL/'samples'/'demo_summary.json').read_text(encoding='utf-8'))
+ d=json.loads((SKILL/'references'/'samples'/'demo_summary.json').read_text(encoding='utf-8'))
  d['meta'].update(course_code='SETUP101', title='安装验证 / Setup check')
  d['lectures'][0]['sections'][0]['concept_entries'].append({
   'heading': '原生公式验证',
@@ -119,7 +121,7 @@ def main(argv=None):
   report=inspect_environment();print(json.dumps(report,ensure_ascii=False,indent=2));return 0 if report['ok'] else 1
  ensure_python_packages();engine=find_xelatex();install_tex(engine)
  repo=SKILL.parent if (SKILL.parent/'AGENTS.md').is_file() else None
- logs=(repo/'.tmp/lecture-review-pdf/setup') if repo else runtime_dir()/'setup-logs'
+ logs=(repo/'latex/lecture-review-pdf/.setup') if repo else runtime_dir()/'setup-logs'
  logs.mkdir(parents=True,exist_ok=True);job=Path(tempfile.mkdtemp(prefix='verify-',dir=logs))
  report=smoke_test(engine,job)
  # Machine-specific absolute paths never enter the Git repository.

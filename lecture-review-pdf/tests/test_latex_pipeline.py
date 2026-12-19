@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import build_pdf as r
 class PipelineTests(unittest.TestCase):
  def data(self):
-  return json.loads((Path(__file__).resolve().parents[1]/'samples/demo_summary.json').read_text())
+  return json.loads((Path(__file__).resolve().parents[1]/'references/samples/demo_summary.json').read_text())
  def test_separate_source_and_checks_are_isolated(self):
   d = self.data()
   d['settings']['layout'] = 'separate'
@@ -99,11 +99,15 @@ class PipelineTests(unittest.TestCase):
    def font_size(needle):
     return next(span['size'] for span in body_spans if needle in span['text'])
    concepts_heading = labels['concepts'].split('/')[0].strip()
-   self.assertGreater(font_size(section['heading']), font_size(child_heading))
-   self.assertGreater(font_size(child_heading), font_size(concepts_heading))
+   self.assertAlmostEqual(font_size(section['heading']), font_size(child_heading), delta=.1)
+   self.assertAlmostEqual(font_size(child_heading), font_size(concepts_heading), delta=.1)
    term = next(span for span in body_spans if span['text'].strip() == '单产')
-   self.assertIn('Bold', term['font'])
+   self.assertNotIn('Bold', term['font'])
    self.assertGreater(font_size(concepts_heading), term['size'])
+   for span in spans:
+    if span['font'].startswith(('LMSans', 'Fandol')):
+     self.assertIn(round(span['size'], 1), (10.8, 12.6, 17.9))
+     self.assertEqual('Bold' in span['font'], span['size'] > 11, span)
 
  def test_combined_questions_are_grouped_before_their_matching_answers(self):
   d = self.data()
@@ -130,7 +134,7 @@ class PipelineTests(unittest.TestCase):
   self.assertIn(',start=3]', questions)
   self.assertEqual(answers.count(r'\item '), 4)
   self.assertNotIn(calculation['pitfall'], questions)
-  self.assertIn(r'\color{accent}\bfseries \textbf{'+labels['trap'], answers)
+  self.assertIn(r'\color{focus}'+labels['trap'], answers)
   self.assertIn(calculation['pitfall'], answers)
 
  def test_structured_guides_require_detailed_self_checks(self):
@@ -147,7 +151,9 @@ class PipelineTests(unittest.TestCase):
    r.validate(d)
 
  def test_body_text_is_escaped_and_math_is_native(self):
-  self.assertEqual(r.rich('**A&B**'),r'\textbf{A\&B}')
+  self.assertEqual(r.rich('**A&B**'),r'{\color{focus}A\&B}')
+  self.assertEqual(r.rich('**$x>0$**'),r'{\color{focus}\(x>0\)}')
+  self.assertEqual(r.rich('**A&B**',cheat=True),r'\textbf{A\&B}')
   self.assertIn(r'\frac{a}{b}',r.rich(r'$$\frac{a}{b}$$'))
   self.assertNotIn('svg',r.rich(r'$x_1$'))
  def test_compile_failure_preserves_previous_final(self):

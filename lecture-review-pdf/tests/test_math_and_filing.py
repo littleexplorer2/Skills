@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import build_pdf as r
 class UnifiedTests(unittest.TestCase):
  def data(self):
-  return json.loads((Path(__file__).resolve().parents[1]/'samples/demo_summary.json').read_text())
+  return json.loads((Path(__file__).resolve().parents[1]/'references/samples/demo_summary.json').read_text())
  def test_confirmed_course_required(self):
   for code in ['', '../oops', 'A/B', '中文', 'CON', 'COM1']:
    d=self.data();d['meta']['course_code']=code

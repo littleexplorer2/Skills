@@ -2,7 +2,7 @@
 
 import math, re
 
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 PROFILES = {
     'comfortable': (8.2, 9.0),
@@ -152,6 +152,72 @@ def text_list(value, path, *, minimum=1):
             raise ValueError(f'{path}[{index}]: expected nonempty string')
 
 
+def is_notes(doc):
+    # Older summary inputs have no style and retain their detailed guide layout.
+    return doc['mode'] == 'summary' and doc['settings'].get('style') == 'notes'
+
+
+def validate_figure(figure, path):
+    object_fields(figure, path, ('page', 'crop', 'caption', 'width'))
+    require(figure, 'caption', str, path, nonempty=True)
+    require(figure, 'page', int, path)
+    if figure['page'] < 1:
+        raise ValueError(f'{path}.page: expected a 1-based PDF page')
+    require(figure, 'crop', list, path)
+    if len(figure['crop']) != 4:
+        raise ValueError(f'{path}.crop: expected [left, top, right, bottom]')
+    x0, y0, x1, y1 = [finite_number(v, path + '.crop') for v in figure['crop']]
+    if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+        raise ValueError(f'{path}.crop: expected an ordered rectangle within [0, 1]')
+    if not 0 < finite_number(figure.get('width', .5), path + '.width') <= 1:
+        raise ValueError(f'{path}.width: expected a fraction in (0, 1]')
+
+
+def validate_note_sections(lecture, path):
+    sections = lecture['sections']
+    if not sections:
+        raise ValueError(f'{path}.sections: expected nonempty list')
+    has_figure = False
+    for i, section in enumerate(sections):
+        p = f'{path}.sections[{i}]'
+        object_fields(section, p, ('heading', 'topic', 'source_pages', 'blocks'))
+        string_fields(section, ('heading', 'source_pages'), p, required=True)
+        require(section, 'topic', str, p, optional=True, nonempty=True)
+        require(section, 'blocks', list, p)
+        if not section['blocks']:
+            raise ValueError(f'{p}.blocks: expected nonempty list')
+        for j, block in enumerate(section['blocks']):
+            q = f'{p}.blocks[{j}]'
+            object_fields(block, q, ('text', 'insight', 'flow', 'table', 'figure'))
+            if len(block) != 1:
+                raise ValueError(f'{q}: use exactly one block type')
+            kind, value = next(iter(block.items()))
+            if kind in ('text', 'insight'):
+                require(block, kind, str, q, nonempty=True)
+            elif kind == 'flow':
+                text_list(value, q + '.flow', minimum=2)
+            elif kind == 'table':
+                if not isinstance(value, list) or len(value) < 2:
+                    raise ValueError(f'{q}.table: expected a header and data rows')
+                for k, row in enumerate(value):
+                    text_list(row, f'{q}.table[{k}]', minimum=2)
+                    if len(row) != len(value[0]):
+                        raise ValueError(f'{q}.table[{k}]: inconsistent column count')
+            else:
+                has_figure = True
+                validate_figure(value, q + '.figure')
+    if has_figure:
+        # Stage the source alongside the JSON. Never interpolate a file path into TeX.
+        require(lecture, 'source_pdf', str, path, nonempty=True)
+        filename = lecture['source_pdf']
+        if (PureWindowsPath(filename).anchor or '..' in PureWindowsPath(filename).parts
+                or '\\' in filename or ':' in filename or '\0' in filename
+                or Path(filename).suffix.lower() != '.pdf'):
+            raise ValueError(f'{path}.source_pdf: expected a relative PDF path under the input directory')
+    elif 'source_pdf' in lecture:
+        raise ValueError(f'{path}.source_pdf: only used with figure blocks')
+
+
 def validate_sections(sections, path, doc, section_ids, *, top_level=True):
     if not isinstance(sections, list) or not sections:
         raise ValueError(f'{path}: expected nonempty list')
@@ -208,12 +274,17 @@ def validate(d):
     if d['mode'] not in ('summary','cheat'):
         raise ValueError('$.mode: must be summary or cheat')
     summary = d['mode'] == 'summary'
+    notes = is_notes(d)
+    if summary and d['settings'].get('style', 'guide') not in ('notes', 'guide'):
+        raise ValueError('$.settings.style: expected notes or guide')
     object_fields(d['meta'], '$.meta', ('title', 'course', 'course_code', 'subtitle', 'source_note'))
     string_fields(d['meta'], ('title', 'course', 'course_code', 'subtitle', 'source_note'), '$.meta')
     code=d['meta'].get('course_code','')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9-]{1,31}', code) or re.fullmatch(r'(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])',code):
         raise ValueError('meta.course_code must contain the confirmed course code (e.g. IERG4190)')
     if 'cross_lecture_links' in d:
+        if notes:
+            raise ValueError('$.cross_lecture_links: put connections next to their topics in blocks')
         if summary:
             raise ValueError('$.cross_lecture_links: include cross-lecture connections in the synthesis prose')
         require(d, 'cross_lecture_links', list)
@@ -224,6 +295,8 @@ def validate(d):
     lecture_fields = ('id', 'title', 'source_name', 'self_checks')
     if summary:
         lecture_fields += ('sections',)
+        if notes:
+            lecture_fields += ('source_pdf',)
     else:
         lecture_fields += ('core_question', 'overview', 'logic_steps', 'concept_entries')
     for i, lec in enumerate(d['lectures']):
@@ -237,14 +310,17 @@ def validate(d):
         ids.add(identity)
         if summary:
             require(lec, 'sections', list, p)
-            validate_sections(lec['sections'], p + '.sections', d, set())
+            if notes:
+                validate_note_sections(lec, p)
+            else:
+                validate_sections(lec['sections'], p + '.sections', d, set())
         else:
             string_fields(lec, ('core_question', 'overview'), p)
             validate_teaching(lec, p, d)
     lecture_scopes(d['lectures'])
     s=d['settings']
-    object_fields(s, '$.settings', ('layout', 'sides', 'orientation', 'columns', 'font_profile', 'language', 'margin_mm', 'min_font_pt'))
-    applicable = {'layout', 'language'} if d['mode'] == 'summary' else {'sides', 'orientation', 'columns', 'font_profile', 'language', 'margin_mm', 'min_font_pt'}
+    object_fields(s, '$.settings', ('layout', 'style', 'sides', 'orientation', 'columns', 'font_profile', 'language', 'margin_mm', 'min_font_pt'))
+    applicable = {'layout', 'language', 'style'} if summary else {'sides', 'orientation', 'columns', 'font_profile', 'language', 'margin_mm', 'min_font_pt'}
     unused = set(s) - applicable
     if unused:
         raise ValueError(f'$.settings: unsupported in {d["mode"]} mode: {", ".join(sorted(unused))}')
@@ -284,12 +360,12 @@ def validate(d):
         path = f'$.lectures[{i}].self_checks'
         checks = lec.get('self_checks', [])
         validate_checks(checks, path, summary=summary)
-        if summary and s['layout'] == 'separate' and not checks:
+        if summary and not notes and s['layout'] == 'separate' and not checks:
             raise ValueError(f'{path}: each separate study guide requires self-check questions')
     if summary:
         if s['layout'] == 'separate' and global_checks:
             raise ValueError('summary/separate requires self-checks in lectures[].self_checks')
-        if not (global_checks or any(lec.get('self_checks') for lec in d['lectures'])):
+        if not notes and not (global_checks or any(lec.get('self_checks') for lec in d['lectures'])):
             raise ValueError('summary/combined: the study guide requires self-check questions')
     else:
         items = cheat_items(d)

@@ -1,0 +1,37 @@
+{
+  "mode": "summary",
+  "meta": {"course_code": "DEMO101", "title": "运动学 · 排版示例"},
+  "settings": {"style": "notes", "language": "zh-en", "layout": "combined"},
+  "lectures": [{
+    "id": "L01",
+    "title": "Motion 直线运动",
+    "source_name": "虚构讲义 · 仅用于排版测试",
+    "sections": [
+      {
+        "topic": "路程与位移",
+        "heading": "Distance 与 Displacement",
+        "source_pages": "示例 pp. 1-2",
+        "blocks": [
+          {"text": "物体沿直线运动，约定向右为正。路程累加每段的长度，位移只看**起点与终点**。"},
+          {"table": [
+            ["物理量", "分子", "除以总时间 $T>0$"],
+            ["平均速率 Average speed", "路程 $s$", "$s/T$"],
+            ["平均速度 Average velocity", "位移 $x_f-x_i$", "$(x_f-x_i)/T$"]
+          ]},
+          {"insight": "把终点拖回起点，位移归零。路程还记着去程和回程。"}
+        ]
+      },
+      {
+        "topic": "分段求平均",
+        "heading": "往返问题怎样求平均速率？",
+        "source_pages": "示例 p. 3",
+        "blocks": [
+          {"flow": ["分段", "同一单位", "累加路程与时间", "**最后相除**"]},
+          {"text": "去、回路程各为 $d>0$，速率为 $v_1,v_2>0$。两段所用时间分别为 $d/v_1,d/v_2$。"},
+          {"text": "$$\\bar v=\\frac{2d}{d/v_1+d/v_2}=\\frac{2v_1v_2}{v_1+v_2}$$"},
+          {"text": "**等时间**运动才可以直接取两个分段速率的算术平均（两段速率相同的情形除外）。"}
+        ]
+      }
+    ]
+  }]
+}

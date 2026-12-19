@@ -13,7 +13,7 @@ import build_pdf
 
 class ExamPageTests(unittest.TestCase):
     def data(self):
-        data = json.loads((ROOT / 'samples' / 'demo_cheat.json').read_text(encoding='utf-8'))
+        data = json.loads((ROOT / 'references' / 'samples' / 'demo_cheat.json').read_text(encoding='utf-8'))
         data['settings'].update(font_profile='comfortable', orientation='landscape', columns=3)
         data['lectures'] = [{
             'id': 'INTERNALID99', 'title': 'Authoring topic', 'source_name': 'SOURCE_ONLY.pdf',

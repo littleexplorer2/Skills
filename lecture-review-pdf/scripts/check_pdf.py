@@ -120,6 +120,12 @@ def inspect_pdf(source, mode, sides=None, orientation='portrait', min_font=None,
                         errors.append(f'Page {page_number}: vector content outside page bounds')
                 page_chars = 0
                 for block in info['blocks']:
+                    if block['type'] == 1:
+                        box = pymupdf.Rect(block['bbox']) * page.rotation_matrix
+                        if (box.x0 < -BOUNDS_TOLERANCE_PT or box.y0 < -BOUNDS_TOLERANCE_PT
+                                or box.x1 > width + BOUNDS_TOLERANCE_PT
+                                or box.y1 > height + BOUNDS_TOLERANCE_PT):
+                            errors.append(f'Page {page_number}: image outside page bounds')
                     for line in block.get('lines', []):
                         for span in line['spans']:
                             text = span['text'].strip()

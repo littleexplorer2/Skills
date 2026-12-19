@@ -51,9 +51,21 @@ def document(mode='summary'):
 
 class SchemaTests(unittest.TestCase):
     def test_bundled_examples_validate(self):
-        for path in (ROOT / 'samples').glob('*.json'):
+        examples = list((ROOT / 'references' / 'samples').glob('*.json'))
+        self.assertTrue({'demo_notes', 'demo_summary', 'demo_cheat'} <= {p.stem for p in examples})
+        for path in examples:
             with self.subTest(path=path.name):
                 renderer.validate(json.loads(path.read_text(encoding='utf-8-sig')))
+
+    def test_template_library_and_reference_links(self):
+        import re
+        references = ROOT / 'references'
+        self.assertEqual({p.name for p in (references / 'templates').glob('*.pdf')},
+                         {'MATH3215.pdf', 'IERG4190.pdf', 'L1_outline_style_reference.pdf'})
+        for doc in [ROOT / 'SKILL.md', ROOT / 'README.md', *references.glob('*.md')]:
+            for link in re.findall(r'\]\(([^)]+)\)', doc.read_text(encoding='utf-8')):
+                if '://' not in link and not link.startswith('#'):
+                    self.assertTrue((doc.parent / link.split('#')[0]).exists(), f'{doc.name}: {link}')
 
     def test_root_and_nested_types_report_paths(self):
         with self.assertRaisesRegex(ValueError, r'\$: expected object'):
@@ -174,7 +186,7 @@ class SchemaTests(unittest.TestCase):
 
     def test_validation_cli_loads_no_renderer_dependencies(self):
         result = subprocess.run([sys.executable, '-S', str(ROOT / 'scripts' / 'build_pdf.py'),
-                                 '--input', str(ROOT / 'samples' / 'demo_summary.json'), '--validate-only'],
+                                 '--input', str(ROOT / 'references' / 'samples' / 'demo_summary.json'), '--validate-only'],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('schema only', result.stdout)
