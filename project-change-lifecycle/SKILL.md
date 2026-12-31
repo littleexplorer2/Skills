@@ -17,8 +17,8 @@ Coordinate a substantial project change from the first requirement through an ev
 
 ### 角色职责
 
-- 启动流程时，在 Codex 宿主为主智能体选择 `gpt-6.2-sol`，推理强度设为 `max`。主智能体负责代码修改和修复、文本与设计工作、本地测试、证据核对和交付。
-- 独立代码审查交给 `gpt-6.3-astra` 子代理，`reasoning_effort` 设为 `max`。该子代理负责实质代码、迁移和算法变更的只读初审与修复后的最终增量复核。
+- 启动流程时，在 Codex 宿主为主智能体选择 `gpt-6.2-sol`，推理强度设为 `high`。主智能体负责代码修改和修复、文本与设计工作、本地测试、证据核对和交付。
+- 独立代码审查交给 `gpt-6.3-astra` 子代理，`reasoning_effort` 设为 `xhigh`。该子代理负责实质代码、迁移和算法变更的只读初审与修复后的最终增量复核。
 - Computer Use、浏览器调试、UI 验收及浏览器复验交给 `gpt-6.1-terra` 子代理，`reasoning_effort` 设为 `max`。该子代理复现问题、执行浏览器检查并提供证据，由主智能体根据证据修复代码。
 
 ### 文本撰写
